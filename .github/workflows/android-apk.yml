@@ -48,12 +48,29 @@ jobs:
           packages: platforms;android-35 build-tools;35.0.0 platform-tools
 
       - name: Accept Android SDK licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
         shell: bash
+        run: |
+          SDKMANAGER=""
+          for candidate in \
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" \
+            "$(command -v sdkmanager 2>/dev/null)";
+          do
+            if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+              SDKMANAGER="$candidate"
+              break
+            fi
+          done
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager was not found under ANDROID_HOME or PATH" >&2
+            exit 1
+          fi
+          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
+          "$SDKMANAGER" --licenses < <(printf 'y\n%.0s' {1..100})
 
       - name: Install Android SDK packages
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+          "$SDKMANAGER" \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
@@ -62,13 +79,31 @@ jobs:
       - name: Configure Android SDK environment
         shell: bash
         run: |
-          printf 'sdk.dir=%s\n' "$ANDROID_SDK_ROOT" > android/local.properties
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          test -n "$SDK_ROOT"
+          test -n "$ANDROID_HOME"
+          test -n "$JAVA_HOME"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          printf 'sdk.dir=%s\n' "$SDK_ROOT" > android/local.properties
+
+      - name: Verify Android build environment
+        shell: bash
+        run: |
+          java -version
+          test -d "$ANDROID_SDK_ROOT/platform-tools"
+          test -d "$ANDROID_SDK_ROOT/platforms/android-35"
+          test -d "$ANDROID_SDK_ROOT/build-tools/35.0.0"
+          test -s "$ANDROID_SDK_ROOT/licenses/android-sdk-license"
+          test -s "$ANDROID_SDK_ROOT/licenses/android-sdk-preview-license"
+          "$SDKMANAGER" --list_installed
 
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
 
       - name: Build debug APK
-        run: cd android && ./gradlew assembleDebug --stacktrace
+        run: cd android && ./gradlew assembleDebug --stacktrace --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
