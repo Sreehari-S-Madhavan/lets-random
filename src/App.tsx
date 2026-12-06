@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Howl } from "howler";
+import { quickfireDatabase, whoAmIDatabase, blindImposterWords, charadesDatabase, drawGuessDatabase } from "./data/databases";
 
 type Player = { id: string; name: string; avatar: number; score: number };
 type GameId = "blind" | "charades" | "snake" | "color" | "donkey" | "who" | "quickfire" | "mind" | "memory" | "draw" | "hot";
@@ -21,23 +22,9 @@ const GAMES: { id: GameId; name: string; min: number; color: string; icon: strin
   { id: "hot", name: "Hot & Cold", min: 2, color: "#fb923c", icon: "🔥", description: "Guess a secret word held by the host." },
 ];
 
-const quickQuestions = [
-  ["Which planet is known as the Red Planet?", ["Mars"]],
-  ["What is the largest organ in the human body?", ["Skin", "The skin"]],
-  ["Who wrote The Alchemist?", ["Paulo Coelho"]],
-  ["What is the capital of Canada?", ["Ottawa"]],
-  ["How many continents are there?", ["7", "Seven"]],
-  ["Which element has the chemical symbol Au?", ["Gold"]],
-  ["Who painted The Persistence of Memory?", ["Salvador Dali", "Salvador Dalí"]],
-  ["In which sport is a shuttlecock used?", ["Badminton"]],
-  ["What is 12 squared?", ["144"]],
-  ["Which ocean is the largest?", ["Pacific", "The Pacific", "Pacific Ocean"]],
-  ["What gas do plants absorb from the atmosphere?", ["Carbon dioxide", "Co2"]],
-  ["Who developed the theory of relativity?", ["Albert Einstein", "Einstein"]],
-] as [string, string[]][];
-
-const drawWords = ["volcano", "roller coaster", "astronaut", "chandelier", "snowboard", "time machine"];
-const whoNames = ["Lionel Messi", "A Pokemon Pikachu", "Sherlock Holmes", "Marie Curie", "Spider-Man", "Taylor Swift"];
+const quickQuestions = quickfireDatabase.map((item) => [item.question, item.answers] as [string, string[]]);
+const drawWords = drawGuessDatabase.map((item) => item.prompt);
+const whoNames = whoAmIDatabase.map((item) => item.prompt);
 
 function shuffle<T>(items: T[]): T[] {
   const copy = [...items];
@@ -382,7 +369,7 @@ function PlacementGame({ game, players, onComplete }: { game: typeof GAMES[numbe
 }
 
 function BlindImposter({ players, onComplete }: { players: Player[]; onComplete: (scores: Record<string, number>) => void }) {
-  const words = ["Mango", "Naruto", "Football", "Mumbai", "Volcano", "Spider-Man"];
+  const words = blindImposterWords.map((entry) => entry.word);
   const [round, setRound] = useState(0);
   const [reveal, setReveal] = useState(0);
   const [imposterIndex, setImposterIndex] = useState(() => Math.floor(Math.random() * players.length));
@@ -423,7 +410,7 @@ function BlindImposter({ players, onComplete }: { players: Player[]; onComplete:
 }
 
 function Charades({ players, onComplete }: { players: Player[]; onComplete: (scores: Record<string, number>) => void }) {
-  const prompts = ["Airplane", "Making tea", "Dancing", "Lion"];
+  const prompts = charadesDatabase.map((entry) => entry.prompt);
   const [round, setRound] = useState(0);
   const [seconds, setSeconds] = useState(60);
   const [running, setRunning] = useState(false);
