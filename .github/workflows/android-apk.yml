@@ -20,7 +20,9 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: android/**/*.gradle*
 
       - name: Install dependencies
         run: npm ci
@@ -40,43 +42,25 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
-      - name: Setup Android SDK
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: |
-            platform-tools
-            platforms;android-35
-            build-tools;35.0.0
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+        shell: bash
+
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+        shell: bash
 
       - name: Configure Android SDK environment
         shell: bash
         run: |
-          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$RUNNER_TEMP/android-sdk}}"
-          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
-          echo "$SDK_DIR/platform-tools" >> "$GITHUB_PATH"
-          echo "$SDK_DIR/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          printf 'sdk.dir=%s\n' "$SDK_DIR" > android/local.properties
-
-      - name: Accept Android SDK licenses
-        shell: bash
-        run: |
-          SDKMANAGER=""
-          for candidate in \
-            "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" \
-            "${ANDROID_HOME}/cmdline-tools/16.0/bin/sdkmanager" \
-            "$(command -v sdkmanager 2>/dev/null)";
-          do
-            if [ -n "$candidate" ] && [ -x "$candidate" ]; then
-              SDKMANAGER="$candidate"
-              break
-            fi
-          done
-          if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager not found" >&2
-            exit 1
-          fi
-          yes | "$SDKMANAGER" --licenses >/dev/null
+          printf 'sdk.dir=%s\n' "$ANDROID_SDK_ROOT" > android/local.properties
 
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
